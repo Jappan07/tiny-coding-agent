@@ -1,0 +1,50 @@
+[
+  {
+    "id": "jobs-false-cycle",
+    "report": "We have a report job that needs two jobs, sales and returns, and both of those need the same login job. With the report listed first, sorting the jobs stops with CycleError: login needs itself. There is no cycle there. Real cycles must still be refused.",
+    "bug": [
+      {
+        "file": "jobs/graph.py",
+        "good": "        open_.discard(job)\n        done.add(job)\n        out.append(job)\n\n    for job in needs:\n        visit(job)\n",
+        "bad": "        out.append(job)\n\n    for job in needs:\n        visit(job)\n        done.update(open_)\n        open_.clear()\n"
+      }
+    ]
+  },
+  {
+    "id": "jobs-cache-evicts-hot-items",
+    "report": "The cache throws away the results we use most. An item that is read all the time disappears as soon as enough new ones are added, while items nobody reads stay. We have also seen good items thrown out while there were expired ones in the cache that should have gone first.",
+    "bug": [
+      {
+        "file": "jobs/cache.py",
+        "good": "        self.items.move_to_end(key)\n",
+        "bad": ""
+      },
+      {
+        "file": "jobs/cache.py",
+        "good": "        if len(self.items) >= self.size:\n            for old in [k for k, (_, expires) in self.items.items() if now >= expires]:\n                del self.items[old]\n",
+        "bad": ""
+      }
+    ]
+  },
+  {
+    "id": "jobs-skips-only-one-level",
+    "report": "When a job fails, the jobs that need it are skipped, which is right. But the jobs that need those skipped jobs still run, on data that was never made. Also, a job that is set to retry 2 times is only tried twice in total. It should be tried once and then retried 2 times.",
+    "bug": [
+      {
+        "file": "jobs/runner.py",
+        "good": "state[other] != \"ok\"",
+        "bad": "state[other] == \"failed\""
+      },
+      {
+        "file": "jobs/retry.py",
+        "good": "    for n in range(retries + 1):",
+        "bad": "    for n in range(retries):"
+      },
+      {
+        "file": "jobs/retry.py",
+        "good": "            if n == retries:",
+        "bad": "            if n == retries - 1:"
+      }
+    ]
+  }
+]

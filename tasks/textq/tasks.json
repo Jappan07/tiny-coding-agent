@@ -1,0 +1,18 @@
+[
+  {"id": "textq-not-reaches-too-far",
+   "report": "The query  not age > 40 and city = \"Pune\"  returns people from Delhi. We expected people who are not over 40 and who live in Pune. Adding brackets around the first part fixes it, but they should not be needed.",
+   "bug": [{"file": "textq/parser.py",
+     "good": "            return (\"not\", self.negated())",
+     "bad": "            return (\"not\", self.both())"},
+    {"file": "textq/parser.py", "good": "    negated = \"not\" negated |", "bad": "    negated = \"not\" both |"}]},
+  {"id": "textq-escaped-quote",
+   "report": "Searching for a title with quotes in it fails. title = \"say \\\"hi\\\" now\" should match the title  say \"hi\" now  but we get no results or an error. Paths such as \"C:\\\\temp\" should work as well: two backslashes in a query mean one.",
+   "bug": [{"file": "textq/lexer.py",
+     "good": "    out, i = [], start + 1\n    while i < len(text):\n        if text[i] == \"\\\\\" and i + 1 < len(text):\n            out.append(text[i + 1])\n            i += 2\n        elif text[i] == '\"':\n            return \"\".join(out), i + 1\n        else:\n            out.append(text[i])\n            i += 1\n    raise QueryError(\"a string is not closed\")",
+     "bad": "    end = text.find('\"', start + 1)\n    while end > 0 and text[end - 1] == \"\\\\\":\n        end = text.find('\"', end + 1)\n    if end < 0:\n        raise QueryError(\"a string is not closed\")\n    return text[start + 1:end], end + 1"}]},
+  {"id": "textq-missing-field",
+   "report": "One record without an age is enough to break every query that uses age: we get a TypeError. The same happens when some ages were saved as text. Those records should simply not match  age < 30  or  age >= 30. A record with no age should match  age != 30,  because it is certainly not 30, and it must never match  name contains \"none\"  just because its name is missing.",
+   "bug": [{"file": "textq/engine.py",
+     "good": "    if have is None:\n        # A missing field is different from every value, and matches nothing else.\n        return sign == \"!=\"\n    if sign not in (\"=\", \"!=\", \"contains\") and isinstance(have, str) != isinstance(want, str):\n        return False\n",
+     "bad": ""}]}
+]

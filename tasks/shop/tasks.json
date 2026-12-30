@@ -1,0 +1,23 @@
+[
+  {"id": "shop-invoice-cents",
+   "report": "Finance says some discounted invoices do not add up. With a 10% coupon on three different items at 3.33 each, the invoice total is right, but the amounts due on the lines add up to a different number. Lines must always add up to the total.",
+   "bug": [{"file": "shop/money.py",
+     "good": "    parts = [total * w // whole for w in weights]\n    # Give the cents lost to rounding down to the parts that lost the most.\n    order = sorted(range(len(weights)), key=lambda i: -(total * weights[i] % whole))\n    for i in order[:total - sum(parts)]:\n        parts[i] += 1\n    return parts\n",
+     "bad": "    return [round(total * w / whole) for w in weights]\n"}]},
+  {"id": "shop-lost-stock",
+   "report": "Our stock counts slowly drift down. We think it happens when a customer orders several items and the order is refused because one of them has run out. After a refused order, stock should be exactly what it was before.",
+   "bug": [{"file": "shop/checkout.py",
+     "good": "        taken = []\n        try:\n            for line in cart.lines:\n                self.stock.take(line.sku, line.quantity)\n                taken.append(line)\n        except OutOfStock:\n            for line in taken:\n                self.stock.put_back(line.sku, line.quantity)\n            raise\n",
+     "bad": "        for line in cart.lines:\n            if self.stock.available(line.sku) == 0:\n                raise OutOfStock(line.sku)\n        for line in cart.lines:\n            self.stock.take(line.sku, line.quantity)\n"}]},
+  {"id": "shop-saved-cart",
+   "report": "A customer saved a quote, then kept shopping and added two more of an item that was already in the cart. When they opened the quote again, its price had gone up too. A saved copy must not change.",
+   "bug": [{"file": "shop/cart.py",
+     "good": "        return Cart(replace(line) for line in self.lines)",
+     "bad": "        return Cart(self.lines)"},
+    {"file": "shop/cart.py", "good": "from dataclasses import dataclass, replace", "bad": "from dataclasses import dataclass"}]},
+  {"id": "shop-coupon-last-day",
+   "report": "Our shop is in India (UTC+5:30). Customers tell us that coupons stop working at half past five in the morning of their last day, although they should work until midnight our time. In our New York shop (UTC-5) they stop working at seven in the evening, the day before the last day. Please make the last day mean the shop's own day.",
+   "bug": [{"file": "shop/coupons.py",
+     "good": "        if now.astimezone(self.zone).date() > coupon.last_day:",
+     "bad": "        ends = datetime(coupon.last_day.year, coupon.last_day.month, coupon.last_day.day, tzinfo=timezone.utc)\n        if now.astimezone(self.zone) > ends:"}]}
+]
